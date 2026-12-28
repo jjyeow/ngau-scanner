@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SUIT_SYMBOL, isRed, label, rankOf, suitOf } from './cards.js'
-import { detectCards } from './detector.js'
+import { detectCards, isAppleMobile } from './detector.js'
 
 // How carefully a card is taken. Raise these to make it slower and surer, lower them to make it quicker.
 // A card is taken only once it has been read in HITS_TO_LOCK of the last WINDOW frames, each time at
@@ -13,7 +13,8 @@ const LOCK_CONFIDENCE = 0.6
 // wrong one and tap it out, which cancels. With fewer found it never goes on by itself.
 const FINISH_DELAY_MS = 1200
 // Pause between frames. Reading flat out gives no better results and makes the phone hot.
-const FRAME_GAP_MS = 120
+// Longer on iPhone/iPad, which read on the CPU (see detector.js): it gives the phone room to breathe.
+const FRAME_GAP_MS = isAppleMobile() ? 150 : 120
 
 /** Whether this browser can show the camera inside the page (needs https, or localhost). */
 export const canUseLiveCamera = () => Boolean(navigator.mediaDevices?.getUserMedia)
@@ -46,7 +47,7 @@ export default function LiveScanner({ need, onDone, onCancel, onUsePhoto }) {
             while (!stopped) {
                 // All found: stop reading, so nothing changes while the player checks them.
                 const isFull = lockedRef.current.length >= need
-                if (!isFull && element.readyState >= 2 && element.videoWidth) {
+                if (!isFull && !document.hidden && element.readyState >= 2 && element.videoWidth) {
                     try {
                         const found = await detectCards(element)
                         if (stopped) break

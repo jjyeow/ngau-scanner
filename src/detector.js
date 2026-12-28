@@ -3,9 +3,6 @@
  * Nothing leaves the phone. The model reads each card's corner (rank + suit), so a fanned
  * hand works as long as the corners show.
  */
-// The WebGPU build: runs the model on the phone's graphics chip where the browser allows it
-// (about 8x faster than the CPU in testing), and falls back to the CPU (wasm) where it doesn't.
-import * as ort from 'onnxruntime-web/webgpu'
 import { normalizeCardName } from './cards.js'
 
 const BASE = import.meta.env.BASE_URL
@@ -13,15 +10,32 @@ const INPUT_SIZE = 640
 const MIN_CONFIDENCE = 0.45
 const NMS_IOU = 0.5
 
+/**
+ * iPhone and iPad. Every browser there is Safari underneath, and running this model on Safari's
+ * WebGPU crashed the page after a few scans ("A problem repeatedly occurred"), so they use the CPU.
+ * iPads report themselves as Macs, hence the touch check.
+ */
+export const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+// Two builds of the engine; each device downloads only the one it uses.
+// - WebGPU: runs the model on the graphics chip, about 8x faster in testing; CPU fallback built in.
+// - wasm: CPU only, and a smaller download (about half).
 // The engine's .wasm/.mjs are found next to the onnxruntime-web package; Vite serves them in dev
 // and bundles them on build, so no wasmPaths is set here.
-ort.env.wasm.numThreads = 1 // threads need special server headers; one thread is fast enough for the nano model
+const useGpu = () => Boolean(navigator.gpu) && !isAppleMobile()
+let ort = null
+
+async function loadEngine() {
+    ort = useGpu() ? await import('onnxruntime-web/webgpu') : await import('onnxruntime-web/wasm')
+    ort.env.wasm.numThreads = 1 // threads need special server headers; one thread is fast enough for the nano model
+}
 
 let loading = null
 
-/** The GPU if the browser offers WebGPU and it works, otherwise the CPU. */
+/** The GPU where it is offered and safe (see useGpu), otherwise the CPU. */
 async function createSession(url) {
-    if (navigator.gpu) {
+    if (useGpu()) {
         try {
             return await ort.InferenceSession.create(url, { executionProviders: ['webgpu'] })
         } catch {
@@ -38,6 +52,7 @@ export function loadDetector() {
             const classResponse = await fetch(`${BASE}model/classes.json`)
             if (!classResponse.ok) throw new Error('model-missing')
             const classNames = await classResponse.json()
+            await loadEngine()
             const session = await createSession(`${BASE}model/cards.onnx`)
             // The first run is slow (the GPU compiles its shaders, the CPU sets up its buffers), so do
             // it now on a blank image, while the page loads, rather than on the player's first scan.
