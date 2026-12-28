@@ -1,0 +1,10 @@
+node_modules
+dist
+training/.venv
+training/downloaded
+training/runs
+*.onnx.tmp
+training/samples
+.DS_Store
+*.log
+.env*
