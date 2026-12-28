@@ -78,6 +78,12 @@ export default function App() {
         loadDetector().then(() => setDetector('ready')).catch(() => setDetector('missing'))
     }, [])
 
+    // Each scan's photo is kept in memory under a temporary URL; free the old one once it's replaced.
+    useEffect(() => {
+        const url = hand.photoUrl
+        return () => { if (url) URL.revokeObjectURL(url) }
+    }, [hand.photoUrl])
+
     const result = useMemo(() => tryEvaluate(hand.cards, rules), [hand.cards, rules])
 
     // Switching jokers off takes any out of the hand rather than leaving it unscorable.

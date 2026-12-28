@@ -108,12 +108,11 @@ export default function LiveScanner({ need, onDone, onCancel, onUsePhoto }) {
         canvas.height = element.videoHeight
         canvas.getContext('2d').drawImage(element, 0, 0)
         const frameBoxes = lastBoxes.current
-        canvas.toBlob((blob) => onDone({
-            codes,
-            photoUrl: blob ? URL.createObjectURL(blob) : null,
-            boxes: frameBoxes,
-            size: { width: canvas.width, height: canvas.height },
-        }), 'image/jpeg', 0.85)
+        const size = { width: canvas.width, height: canvas.height }
+        canvas.toBlob((blob) => {
+            canvas.width = 0 // let the phone free the full-size still straight away
+            onDone({ codes, photoUrl: blob ? URL.createObjectURL(blob) : null, boxes: frameBoxes, size })
+        }, 'image/jpeg', 0.85)
     }
 
     const isComplete = locked.length >= need

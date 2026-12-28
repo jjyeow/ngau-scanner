@@ -50,6 +50,13 @@ export function loadDetector() {
     return loading
 }
 
+// One canvas and one input buffer, reused for every read. Making new ones per frame (the live
+// camera reads several a second) runs phones out of memory - iPhone Safari in particular frees
+// canvases late and reloads the page when it runs out. Reuse is safe: reads run one at a time.
+let canvas = null
+let context = null
+let floats = null
+
 /** Draws the image into a 640x640 square (keeping its shape, grey padding) and returns the tensor. */
 function toTensor(image) {
     // An <img>, a <video> frame, or a canvas/ImageBitmap.
@@ -61,17 +68,19 @@ function toTensor(image) {
     const padX = Math.floor((INPUT_SIZE - drawWidth) / 2)
     const padY = Math.floor((INPUT_SIZE - drawHeight) / 2)
 
-    const canvas = document.createElement('canvas')
-    canvas.width = INPUT_SIZE
-    canvas.height = INPUT_SIZE
-    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!canvas) {
+        canvas = document.createElement('canvas')
+        canvas.width = INPUT_SIZE
+        canvas.height = INPUT_SIZE
+        context = canvas.getContext('2d', { willReadFrequently: true })
+        floats = new Float32Array(3 * INPUT_SIZE * INPUT_SIZE)
+    }
     context.fillStyle = 'rgb(114,114,114)'
     context.fillRect(0, 0, INPUT_SIZE, INPUT_SIZE)
     context.drawImage(image, padX, padY, drawWidth, drawHeight)
 
     const { data } = context.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE)
     const area = INPUT_SIZE * INPUT_SIZE
-    const floats = new Float32Array(3 * area)
     for (let i = 0; i < area; i++) {
         floats[i] = data[i * 4] / 255
         floats[area + i] = data[i * 4 + 1] / 255
