@@ -140,9 +140,11 @@ export function HandTallyButtons({ tally, update, hand, round, result, rules }) 
             </div>
         )
     }
+    // No Ngau can't win - it only ties or loses.
+    const canWin = result.points > 0 || Boolean(result.special)
     return (
-        <div className="hand-tally">
-            <button className="win" onClick={() => update((t) => addEntry(t, amount, `Won · ${what}`, key))}>Won +{amount}</button>
+        <div className={`hand-tally ${canWin ? '' : 'no-win'}`}>
+            {canWin && <button className="win" onClick={() => update((t) => addEntry(t, amount, `Won · ${what}`, key))}>Won +{amount}</button>}
             <button className="tie" onClick={() => update((t) => addEntry(t, 0, `Tie · ${what}`, key))}>Tie</button>
             <button className="lose" onClick={() => setAskingLoss(true)}>Lost…</button>
         </div>

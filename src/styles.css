@@ -396,3 +396,4 @@ button:disabled { opacity: 0.45; cursor: default; }
 .pay-band b { min-width: 34px; text-align: center; padding: 1px 8px; border-radius: 999px; background: var(--black); color: #fff; font-size: 13px; }
 .presets button.on .pay-band b { background: var(--brand); }
 .shared .pay-bands { margin-top: 4px; max-width: 260px; }
+.hand-tally.no-win { grid-template-columns: 1fr 1fr; }
