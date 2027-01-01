@@ -18,12 +18,22 @@ const NMS_IOU = 0.5
 export const isAppleMobile = () => /iPhone|iPad|iPod/.test(navigator.userAgent)
     || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
+/**
+ * Android phones. Chrome's WebGPU there is new, and on some phones running the model on the graphics
+ * chip while the same chip shows the live camera scrambled the camera picture into white stripes
+ * (seen on a friend's phone, Jan 2027). They use the CPU too - slower, but the nano model keeps up.
+ */
+export const isAndroid = () => /Android/i.test(navigator.userAgent)
+
 // Two builds of the engine; each device downloads only the one it uses.
 // - WebGPU: runs the model on the graphics chip, about 8x faster in testing; CPU fallback built in.
 // - wasm: CPU only, and a smaller download (about half).
 // The engine's .wasm/.mjs are found next to the onnxruntime-web package; Vite serves them in dev
 // and bundles them on build, so no wasmPaths is set here.
-const useGpu = () => Boolean(navigator.gpu) && !isAppleMobile()
+const useGpu = () => Boolean(navigator.gpu) && !isAppleMobile() && !isAndroid()
+
+/** Phones that read on the CPU (see useGpu). The live scanner paces itself more gently on them. */
+export const readsOnCpu = () => !useGpu()
 let ort = null
 
 async function loadEngine() {

@@ -4,7 +4,7 @@ import { detectCards } from './detector.js'
 import CardPicker from './CardPicker.jsx'
 import OtherWays from './OtherWays.jsx'
 import { HandTallyButtons } from './Tally.jsx'
-import LiveScanner, { canUseLiveCamera } from './LiveScanner.jsx'
+import LiveScanner, { canUseLiveCamera, prefersPhoto, setPrefersPhoto } from './LiveScanner.jsx'
 
 /** A drawn playing card: rank and suit in the corner, a big suit in the middle. Tap removes it. */
 function Card({ code, role, size, onTap }) {
@@ -87,11 +87,23 @@ export default function HandPanel({ hand, result, rules, canScan, jokersInPlay, 
         if (codes.length > 0 && codes.length < 5) setShowPicker(true)
     }
 
-    // Live camera where the browser allows it; the phone's own camera app otherwise.
-    const startScan = () => (canUseLiveCamera() ? setShowLive(true) : fileInput.current.click())
+    // Live camera where the browser allows it and the player hasn't turned it off; the phone's own
+    // camera app otherwise.
+    const [photoMode, setPhotoMode] = useState(prefersPhoto)
+    const startScan = () => (canUseLiveCamera() && !photoMode ? setShowLive(true) : fileInput.current.click())
     const usePhotoInstead = () => {
         setShowLive(false)
         fileInput.current.click()
+    }
+    const cameraLooksWrong = () => {
+        setPrefersPhoto(true)
+        setPhotoMode(true)
+        usePhotoInstead()
+    }
+    const tryLiveAgain = () => {
+        setPrefersPhoto(false)
+        setPhotoMode(false)
+        setShowLive(true)
     }
 
     const onPhoto = async (event) => {
@@ -132,6 +144,9 @@ export default function HandPanel({ hand, result, rules, canScan, jokersInPlay, 
                 <button className="secondary" onClick={() => setShowPicker(true)}>Pick cards</button>
                 <input ref={fileInput} type="file" accept="image/*" capture="environment" hidden onChange={onPhoto} />
             </div>
+            {photoMode && canUseLiveCamera() && canScan && (
+                <button className="link-button" onClick={tryLiveAgain}>Scanning with photos · try the live camera again</button>
+            )}
 
             <PhotoThumb url={hand.photoUrl} boxes={hand.boxes} size={photoSize} />
 
@@ -179,6 +194,7 @@ export default function HandPanel({ hand, result, rules, canScan, jokersInPlay, 
                     need={5 - keptJokers.length}
                     onCancel={() => setShowLive(false)}
                     onUsePhoto={usePhotoInstead}
+                    onCameraLooksWrong={cameraLooksWrong}
                     onDone={({ codes, photoUrl, boxes, size }) => {
                         setShowLive(false)
                         setPhotoSize(size)

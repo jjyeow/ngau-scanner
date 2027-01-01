@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { SUIT_SYMBOL, isRed, label, rankOf, suitOf } from './cards.js'
-import { detectCards, isAppleMobile } from './detector.js'
+import { detectCards, readsOnCpu } from './detector.js'
 
 // How carefully a card is taken. Raise these to make it slower and surer, lower them to make it quicker.
 // A card is taken only once it has been read in HITS_TO_LOCK of the last WINDOW frames, each time at
@@ -13,8 +13,18 @@ const LOCK_CONFIDENCE = 0.6
 // wrong one and tap it out, which cancels. With fewer found it never goes on by itself.
 const FINISH_DELAY_MS = 1200
 // Pause between frames. Reading flat out gives no better results and makes the phone hot.
-// Longer on iPhone/iPad, which read on the CPU (see detector.js): it gives the phone room to breathe.
-const FRAME_GAP_MS = isAppleMobile() ? 150 : 120
+// Longer on phones that read on the CPU (iPhone, iPad, Android - see detector.js): room to breathe.
+const FRAME_GAP_MS = readsOnCpu() ? 150 : 120
+
+// Remembered when the player says the live camera looks wrong, so Scan goes straight to the phone's
+// own camera app next time. "Try the live camera again" on the hand clears it.
+const PREFER_PHOTO_KEY = 'ngau.preferPhoto'
+export const prefersPhoto = () => {
+    try { return localStorage.getItem(PREFER_PHOTO_KEY) === '1' } catch { return false }
+}
+export const setPrefersPhoto = (yes) => {
+    try { yes ? localStorage.setItem(PREFER_PHOTO_KEY, '1') : localStorage.removeItem(PREFER_PHOTO_KEY) } catch { /* private mode */ }
+}
 
 /** Whether this browser can show the camera inside the page (needs https, or localhost). */
 export const canUseLiveCamera = () => Boolean(navigator.mediaDevices?.getUserMedia)
@@ -25,7 +35,7 @@ export const canUseLiveCamera = () => Boolean(navigator.mediaDevices?.getUserMed
  * caught one at a time. When all `need` cards are found reading stops, and it goes back to the
  * hand by itself after FINISH_DELAY_MS. With fewer, the player taps Use. onDone gets { codes, photoUrl, boxes, size }.
  */
-export default function LiveScanner({ need, onDone, onCancel, onUsePhoto }) {
+export default function LiveScanner({ need, onDone, onCancel, onUsePhoto, onCameraLooksWrong }) {
     const video = useRef(null)
     const [error, setError] = useState('')
     const [boxes, setBoxes] = useState([])
@@ -75,7 +85,9 @@ export default function LiveScanner({ need, onDone, onCancel, onUsePhoto }) {
         }
 
         navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+            // 720p, not 1080p: the model shrinks every frame to 640 anyway, and some Android phones
+            // hand Chrome a full-HD mode that it draws as a grid of white stripes.
+            video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
             audio: false,
         }).then(async (media) => {
             stream = media
@@ -148,6 +160,9 @@ export default function LiveScanner({ need, onDone, onCancel, onUsePhoto }) {
                     <p className="live-hint">
                         {isComplete ? 'All found ✓ - tap a wrong card to take it out' : 'Hold steady over your cards - each corner in view, close up'}
                     </p>
+                )}
+                {!error && (
+                    <button className="live-wrong" onClick={onCameraLooksWrong}>Camera looks wrong? Use photo instead</button>
                 )}
             </div>
 
